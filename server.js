@@ -51,12 +51,12 @@ const REPORT_FOOTER = `\n\n---\n*This report is prepared by **SWERHB MCH Team**.
 
 // Regional Indicator Targets (%)
 const REGIONAL_TARGETS = [
-  { label: 'Contraceptive Acceptance Rate (CAR)', target: 96, patterns: ['contraceptive accept', 'car'] },
-  { label: 'Long-Acting Family Planning (LAFP)', target: 48, patterns: ['long acting', 'long-acting', 'lafp'] },
+  { label: 'CAR', target: 96, patterns: ['contraceptive accept', 'car'] },
+  { label: 'LAFP', target: 48, patterns: ['long acting', 'long-acting', 'lafp'] },
   { label: 'Early ANC', target: 57, patterns: ['early anc'] },
   { label: 'ANC 4', target: 98, patterns: ['anc 4', 'anc-4', 'anc4'] },
   { label: 'ANC 8', target: 66, patterns: ['anc 8', 'anc-8', 'anc8'] },
-  { label: 'Skilled Birth Attendance (SBA)', target: 89, patterns: ['skilled birth', 'sba', 'delivery'] },
+  { label: 'SBA', target: 89, patterns: ['skilled birth', 'sba', 'delivery'] },
   { label: 'Hepatitis BD', target: 87, patterns: ['hepatitis', 'hep b', 'hepb'] },
   { label: 'Penta 1', target: 100, patterns: ['penta 1', 'penta-1', 'pentavalent 1', 'penta1'] },
   { label: 'Penta 3', target: 100, patterns: ['penta 3', 'penta-3', 'pentavalent 3', 'penta3'] }
@@ -260,7 +260,7 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
     regionalGrandTotalCov[performedKey] = res.pct !== null ? res.pct : 0;
   });
 
-  // 1. EXECUTIVE SUMMARY SELECTED INDICATORS
+  // 1. EXECUTIVE SUMMARY SELECTED INDICATORS (Indicators only, no "Category" labels)
   const findPairOrCol = (patterns) => {
     const pair = indicatorPairs.find(p => patterns.some(pat => p.performedKey.toLowerCase().includes(pat)));
     if (pair) return pair;
@@ -269,29 +269,29 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
   };
 
   const execSpecs = [
-    { cat: 'Category 01 (SRH)', label: 'Contraceptive Acceptance Rate', patterns: ['contraceptive accept', 'car'], countOnly: false },
-    { cat: 'Category 02 (Maternal)', label: 'Maternal Death', patterns: ['maternal death', '2.8'], countOnly: true },
-    { cat: 'Category 02 (Maternal)', label: 'Early ANC', patterns: ['early anc'], countOnly: false },
-    { cat: 'Category 02 (Maternal)', label: 'ANC 8', patterns: ['anc 8', 'anc-8', 'anc8'], countOnly: false },
-    { cat: 'Category 03 (EPI)', label: 'Penta 1', patterns: ['penta 1', 'penta-1', 'pentavalent 1', 'penta1'], countOnly: false },
-    { cat: 'Category 03 (EPI)', label: 'Penta 3', patterns: ['penta 3', 'penta-3', 'pentavalent 3', 'penta3'], countOnly: false },
-    { cat: 'Category 03 (EPI)', label: 'MCV 1', patterns: ['mcv 1', 'mcv-1', 'measles 1', 'mcv1'], countOnly: false },
-    { cat: 'Category 04 (Child Health)', label: 'Pneumonia Treatment', patterns: ['pneumonia'], countOnly: false },
-    { cat: 'Category 04 (Child Health)', label: 'Neonatal Death', patterns: ['neonatal death', '4.4'], countOnly: true },
-    { cat: 'Category 05 (Nutrition)', label: 'Nutritional Screening', patterns: ['nutritional screen', 'nutrition screen', 'screening'], countOnly: false }
+    { label: 'Contraceptive Acceptance Rate', patterns: ['contraceptive accept', 'car'], countOnly: false },
+    { label: 'Maternal Death', patterns: ['maternal death', '2.8'], countOnly: true },
+    { label: 'Early ANC', patterns: ['early anc'], countOnly: false },
+    { label: 'ANC 8', patterns: ['anc 8', 'anc-8', 'anc8'], countOnly: false },
+    { label: 'Penta 1', patterns: ['penta 1', 'penta-1', 'pentavalent 1', 'penta1'], countOnly: false },
+    { label: 'Penta 3', patterns: ['penta 3', 'penta-3', 'pentavalent 3', 'penta3'], countOnly: false },
+    { label: 'MCV 1', patterns: ['mcv 1', 'mcv-1', 'measles 1', 'mcv1'], countOnly: false },
+    { label: 'Pneumonia Treatment', patterns: ['pneumonia'], countOnly: false },
+    { label: 'Neonatal Death', patterns: ['neonatal death', '4.4'], countOnly: true },
+    { label: 'Nutritional Screening', patterns: ['nutritional screen', 'nutrition screen', 'screening'], countOnly: false }
   ];
 
   const execSummaryBullets = execSpecs.map(spec => {
     const match = findPairOrCol(spec.patterns);
-    if (!match) return `- **${spec.cat} — ${spec.label}:** N/A`;
+    if (!match) return `- **${spec.label}:** N/A`;
     const zMetric = computeIndicatorMetric(filteredData, match.performedKey, spec.countOnly ? null : match.eligibleKey);
     const rMetric = computeIndicatorMetric(regionalWeekData, match.performedKey, spec.countOnly ? null : match.eligibleKey);
 
     if (spec.countOnly || zMetric.pct === null) {
-      return `- **${spec.cat} — ${match.performedKey}:** ${zMetric.totalPerf} case(s) *(Regional Grand Total: ${rMetric.totalPerf})*`;
+      return `- **${match.performedKey}:** ${zMetric.totalPerf} *(Regional Grand Total: ${rMetric.totalPerf})*`;
     }
     const rPctStr = rMetric.pct !== null ? `${rMetric.pct.toFixed(1)}%` : 'N/A';
-    return `- **${spec.cat} — ${match.performedKey}:** **${zMetric.pct.toFixed(1)}%** (${zMetric.totalPerf}/${zMetric.totalElig}) *(Regional Grand Total: ${rPctStr})*`;
+    return `- **${match.performedKey}:** **${zMetric.pct.toFixed(1)}%** (${zMetric.totalPerf}/${zMetric.totalElig}) *(Regional Grand Total: ${rPctStr})*`;
   }).join('\n');
 
   // 2. CATEGORY-BY-CATEGORY PERFORMANCE TABLES
@@ -484,7 +484,7 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
     })
   ].join('\n');
 
-  // 4. WOREDA CATEGORIZATION BY DISTANCE FROM REGIONAL TARGETS (TABLE FORMAT)
+  // 4. WOREDA CATEGORIZATION BY DISTANCE FROM REGIONAL TARGETS (TABLE WITH INDICATOR VALUES)
   const resolvedTargets = REGIONAL_TARGETS.map(t => {
     const pair = indicatorPairs.find(p => t.patterns.some(pat => p.performedKey.toLowerCase().includes(pat)));
     return pair ? { ...t, performedKey: pair.performedKey, eligibleKey: pair.eligibleKey } : null;
@@ -494,7 +494,7 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
   reportingWoredas.forEach(row => {
     let totalDistance = 0;
     let evaluatedCount = 0;
-    const indicatorGaps = [];
+    const indicatorDetails = [];
 
     resolvedTargets.forEach(({ label, target, performedKey, eligibleKey }) => {
       const perf = parseFloat(row[performedKey]);
@@ -504,19 +504,14 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
         const distance = actualPct - target;
         totalDistance += distance;
         evaluatedCount++;
-        indicatorGaps.push({ label, actualPct, target, distance });
+        const sign = distance >= 0 ? '+' : '';
+        indicatorDetails.push(`${label}: ${actualPct.toFixed(1)}% (${perf}/${elig}, target ${target}%, ${sign}${distance.toFixed(1)}%)`);
       }
     });
 
     if (evaluatedCount > 0) {
       const avgDistance = Number((totalDistance / evaluatedCount).toFixed(1));
       const woredaLabel = isGrandTotal ? `${row.Woreda} (${row.Zone})` : row.Woreda;
-      indicatorGaps.sort((a, b) => a.distance - b.distance);
-      const furthestBelow = indicatorGaps
-        .filter(g => g.distance < 0)
-        .slice(0, 2)
-        .map(g => `${g.label} (${g.actualPct.toFixed(1)}% vs ${g.target}%, ${g.distance.toFixed(1)}%)`)
-        .join('; ');
 
       let tier = 'Below Target';
       if (avgDistance >= 0) tier = 'Meeting / Exceeding Target';
@@ -526,7 +521,7 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
         woreda: woredaLabel,
         avgDistance,
         tier,
-        furthestBelow: furthestBelow || 'All evaluated targets met/exceeded'
+        indicatorsSummary: indicatorDetails.join('; ')
       });
     }
   });
@@ -535,11 +530,11 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
 
   const targetCategorizationMarkdown = woredaTargetEvaluations.length
     ? [
-        '| Rank | Woreda | Performance Tier | Avg. Distance from Target | Key Gaps vs. Regional Targets |',
+        '| Rank | Woreda | Performance Tier | Avg. Distance from Target | Indicator Values vs. Regional Targets |',
         '| :---: | :--- | :--- | :---: | :--- |',
         ...woredaTargetEvaluations.map((w, idx) => {
           const sign = w.avgDistance >= 0 ? '+' : '';
-          return `| ${idx + 1} | **${sanitizeCell(w.woreda)}** | ${sanitizeCell(w.tier)} | **${sign}${w.avgDistance}%** | ${sanitizeCell(w.furthestBelow)} |`;
+          return `| ${idx + 1} | **${sanitizeCell(w.woreda)}** | ${sanitizeCell(w.tier)} | **${sign}${w.avgDistance}%** | ${sanitizeCell(w.indicatorsSummary)} |`;
         })
       ].join('\n')
     : '*No woredas with valid denominator data to evaluate against regional targets.*';
@@ -676,7 +671,7 @@ Required JSON keys:
     `- **Reporting Rate:** ${reportingRate}\n` +
     `- **Non-Reporting Woredas:** ${nonReportingWoredas}\n` +
     `- **Overview:** ${takeaways.execOverview}\n\n` +
-    `### Selected Priority Indicators Summary\n` +
+    `### Key Indicators Summary\n` +
     `${execSummaryBullets}\n\n` +
     `## 2. Category-by-Category Performance Analysis (vs. Regional Grand Total)\n\n` +
     `${categorySections}\n\n` +
