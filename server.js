@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import Groq from 'groq-sdk';
 import cron from 'node-cron';
+import mammoth from 'mammoth';
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel,
   Table, TableRow, TableCell, WidthType, ShadingType, AlignmentType
@@ -860,6 +861,33 @@ app.get('/api/download-docx/:token', (req, res) => {
   res.setHeader('Content-Length', file.buffer.length);
   res.setHeader('Cache-Control', 'no-store');
   return res.send(file.buffer);
+});
+app.get('/api/load-docx/:token', async (req, res) => {
+  try {
+    const token = req.params.token;
+    const file = temporaryDocuments.get(token);
+    if (!file || Date.now() >= file.expiresAt) {
+      temporaryDocuments.delete(token);
+      return res.status(404).json({
+        success: false,
+        error: 'This Word document has expired or was not found. Please export the report again.'
+      });
+    }
+
+    const htmlResult = await mammoth.convertToHtml({ buffer: file.buffer });
+    const textResult = await mammoth.extractRawText({ buffer: file.buffer });
+
+    return res.json({
+      success: true,
+      filename: file.filename,
+      html: htmlResult.value,
+      text: textResult.value,
+      messages: htmlResult.messages || []
+    });
+  } catch (err) {
+    console.error('Load Docx Error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to load Word document into chat.' });
+  }
 });
 
 async function sendViaBrevo(toInput, subject, textBody) {
