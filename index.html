@@ -487,6 +487,38 @@
       });
 
     });
+    async function exportAndLoadDocxInChat(reportText, title) {
+  const exportRes = await fetch('/api/export-docx', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reportText, title })
+  });
+  const exportData = await exportRes.json();
+  if (!exportData.success || !exportData.url) {
+    throw new Error(exportData.error || 'Export failed');
+  }
+
+  const token = exportData.url.split('/').pop();
+  const docRes = await fetch(`/api/load-docx/${token}`);
+  const docData = await docRes.json();
+  if (!docData.success) {
+    throw new Error(docData.error || 'Could not load document');
+  }
+
+  // Render inside your chat container (#chat-messages)
+  const chatContainer = document.getElementById('chat-messages');
+  const card = document.createElement('div');
+  card.className = 'docx-chat-card';
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong>📄 Loaded Word Doc: ${docData.filename}</strong>
+      <a href="${exportData.url}" download="${docData.filename}">Download .docx</a>
+    </div>
+    <div class="docx-preview-body">${docData.html}</div>
+  `;
+  chatContainer.appendChild(card);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
 
   </script>
 
