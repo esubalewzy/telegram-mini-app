@@ -256,16 +256,16 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
   };
 
   const execSpecs = [
-    { cat: 'Category 01 (SRH)', label: 'Contraceptive Acceptance Rate', patterns: ['contraceptive accept', 'car'], countOnly: false },
-    { cat: 'Category 02 (Maternal)', label: 'Maternal Death', patterns: ['maternal death', '2.8'], countOnly: true },
-    { cat: 'Category 02 (Maternal)', label: 'Early ANC', patterns: ['early anc'], countOnly: false },
-    { cat: 'Category 02 (Maternal)', label: 'ANC 8', patterns: ['anc 8', 'anc-8', 'anc8'], countOnly: false },
-    { cat: 'Category 03 (EPI)', label: 'Penta 1', patterns: ['penta 1', 'penta-1', 'pentavalent 1', 'penta1'], countOnly: false },
-    { cat: 'Category 03 (EPI)', label: 'Penta 3', patterns: ['penta 3', 'penta-3', 'pentavalent 3', 'penta3'], countOnly: false },
-    { cat: 'Category 03 (EPI)', label: 'MCV 1', patterns: ['mcv 1', 'mcv-1', 'measles 1', 'mcv1'], countOnly: false },
-    { cat: 'Category 04 (Child Health)', label: 'Pneumonia Treatment', patterns: ['pneumonia'], countOnly: false },
-    { cat: 'Category 04 (Child Health)', label: 'Neonatal Death', patterns: ['neonatal death', '4.4'], countOnly: true },
-    { cat: 'Category 05 (Nutrition)', label: 'Nutritional Screening', patterns: ['nutritional screen', 'nutrition screen', 'screening'], countOnly: false }
+    { cat: 'SRH', label: 'Contraceptive Acceptance Rate', patterns: ['contraceptive accept', 'car'], countOnly: false },
+    { cat: 'Maternal', label: 'Maternal Death', patterns: ['maternal death', '2.8'], countOnly: true },
+    { cat: 'Maternal', label: 'Early ANC', patterns: ['early anc'], countOnly: false },
+    { cat: 'Maternal', label: 'ANC 8', patterns: ['anc 8', 'anc-8', 'anc8'], countOnly: false },
+    { cat: 'EPI', label: 'Penta 1', patterns: ['penta 1', 'penta-1', 'pentavalent 1', 'penta1'], countOnly: false },
+    { cat: 'EPI', label: 'Penta 3', patterns: ['penta 3', 'penta-3', 'pentavalent 3', 'penta3'], countOnly: false },
+    { cat: 'EPI', label: 'MCV 1', patterns: ['mcv 1', 'mcv-1', 'measles 1', 'mcv1'], countOnly: false },
+    { cat: 'Child Health', label: 'Pneumonia Treatment', patterns: ['pneumonia'], countOnly: false },
+    { cat: 'Child Health', label: 'Neonatal Death', patterns: ['neonatal death', '4.4'], countOnly: true },
+    { cat: 'Nutrition', label: 'Nutritional Screening', patterns: ['nutritional screen', 'nutrition screen', 'screening'], countOnly: false }
   ];
 
   const execSummaryBullets = execSpecs.map(spec => {
@@ -319,150 +319,52 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
     compactCategoryBriefs.push(`${categoryLabels[catKey]}: ${briefItems.join('; ')}`);
   });
 
-  // 3. SIX-POINT DATA QUALITY & CONSISTENCY ASSESSMENT
-  const missingDataLogs = [];
-  const sdOutlierLogs = [];
-  const consistencyLogs = [];
-  const repeatedWeeksLogs = [];
-  const horizontalDupLogs = [];
-  const sbaHepDiscrepancyLogs = [];
-
-  const penta1Col = findColumnByPatterns(headers, ['penta 1', 'penta-1', 'pentavalent 1', 'penta1']);
-  const penta3Col = findColumnByPatterns(headers, ['penta 3', 'penta-3', 'pentavalent 3', 'penta3']);
-  const mcv1Col = findColumnByPatterns(headers, ['mcv 1', 'mcv-1', 'measles 1', 'mcv1']);
-  const mcv2Col = findColumnByPatterns(headers, ['mcv 2', 'mcv-2', 'measles 2', 'mcv2']);
-  const earlyAncCol = findColumnByPatterns(headers, ['early anc']);
-  const anc1Col = findColumnByPatterns(headers, ['anc 1', 'anc-1', 'anc1']);
-  const anc4Col = findColumnByPatterns(headers, ['anc 4', 'anc-4', 'anc4']);
-  const anc8Col = findColumnByPatterns(headers, ['anc 8', 'anc-8', 'anc8']);
-  const sbaCol = findColumnByPatterns(headers, ['skilled birth', 'sba', 'delivery']);
-  const hepBdCol = findColumnByPatterns(headers, ['hepatitis', 'hep b', 'hepb']);
-
-  const historyByWoreda = {};
-  zoneAllData.forEach(r => {
-    const key = `${r.Zone}__${r.Woreda}`;
-    if (!historyByWoreda[key]) historyByWoreda[key] = [];
-    historyByWoreda[key].push(r);
-  });
-
-  reportingWoredas.forEach(row => {
-    const woredaLabel = isGrandTotal ? `${row.Woreda} (${row.Zone})` : row.Woreda;
-    const key = `${row.Zone}__${row.Woreda}`;
-    const woredaHistory = historyByWoreda[key] || [];
-
-    // Check 1: Missing Values
-    const missingCols = [];
-    indicatorPairs.forEach(({ performedKey }) => {
-      const val = row[performedKey];
-      if (val === undefined || val === null || val.toString().trim() === '') {
-        missingCols.push(performedKey);
-      }
-    });
-    if (missingCols.length > 0) {
-      missingDataLogs.push(`**${woredaLabel}:** ${missingCols.join(', ')}`);
+// 3. SIX-POINT DATA QUALITY & CONSISTENCY ASSESSMENT (TABLE FORMAT)
+  const qualityRows = [
+    {
+      num: '1',
+      criterion: 'Missing Values',
+      items: missingDataLogs
+    },
+    {
+      num: '2',
+      criterion: 'Historical Outliers (>= 3 SD from Previous Weeks)',
+      items: sdOutlierLogs
+    },
+    {
+      num: '3',
+      criterion: 'Consistency Between Related Indicators (Penta 1/3, MCV 1/2, Early ANC/ANC 1/4/8)',
+      items: consistencyLogs
+    },
+    {
+      num: '4',
+      criterion: 'Same Value Across Multiple Weeks',
+      items: repeatedWeeksLogs
+    },
+    {
+      num: '5',
+      criterion: 'Same Value Horizontally Across Different Categories',
+      items: horizontalDupLogs
+    },
+    {
+      num: '6',
+      criterion: 'Skilled Birth Attendance vs. Hepatitis BD Discrepancy (SBA > Hepatitis BD)',
+      items: sbaHepDiscrepancyLogs
     }
+  ];
 
-    // Check 2: Historical Outliers (>= 3 SD)
-    const priorWeeks = woredaHistory.filter(h => h.Report?.toLowerCase() === 'reported' && h.Week !== row.Week);
-    if (priorWeeks.length >= 3) {
-      const woredaOutliers = [];
-      indicatorPairs.forEach(({ performedKey }) => {
-        const currVal = parseFloat(row[performedKey]);
-        if (isNaN(currVal)) return;
-        const prevVals = priorWeeks.map(p => parseFloat(p[performedKey])).filter(v => !isNaN(v));
-        if (prevVals.length >= 3) {
-          const mean = prevVals.reduce((a, b) => a + b, 0) / prevVals.length;
-          const variance = prevVals.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / prevVals.length;
-          const sd = Math.sqrt(variance);
-          if (sd > 0) {
-            const zScore = Math.abs(currVal - mean) / sd;
-            if (zScore >= 3) {
-              woredaOutliers.push(`${performedKey}: ${currVal} (${zScore.toFixed(1)} SD vs mean ${mean.toFixed(1)})`);
-            }
-          }
-        }
-      });
-      if (woredaOutliers.length > 0) {
-        sdOutlierLogs.push(`**${woredaLabel}:** ${woredaOutliers.join('; ')}`);
-      }
-    }
-
-    // Check 3: Logical Consistency
-    const getNum = (col) => (col ? parseFloat(row[col]) : NaN);
-    const woredaInconsistencies = [];
-    const p1 = getNum(penta1Col);
-    const p3 = getNum(penta3Col);
-    if (!isNaN(p1) && !isNaN(p3) && p3 > p1) woredaInconsistencies.push(`Penta 3 (${p3}) > Penta 1 (${p1})`);
-    const m1 = getNum(mcv1Col);
-    const m2 = getNum(mcv2Col);
-    if (!isNaN(m1) && !isNaN(m2) && m2 > m1) woredaInconsistencies.push(`MCV 2 (${m2}) > MCV 1 (${m1})`);
-    const eAnc = getNum(earlyAncCol);
-    const a1 = getNum(anc1Col);
-    const a4 = getNum(anc4Col);
-    const a8 = getNum(anc8Col);
-    if (!isNaN(eAnc) && !isNaN(a1) && eAnc > a1) woredaInconsistencies.push(`Early ANC (${eAnc}) > ANC 1 (${a1})`);
-    if (!isNaN(a1) && !isNaN(a4) && a4 > a1) woredaInconsistencies.push(`ANC 4 (${a4}) > ANC 1 (${a1})`);
-    if (!isNaN(a1) && !isNaN(a8) && a8 > a1) woredaInconsistencies.push(`ANC 8 (${a8}) > ANC 1 (${a1})`);
-    if (!isNaN(a4) && !isNaN(a8) && a8 > a4) woredaInconsistencies.push(`ANC 8 (${a8}) > ANC 4 (${a4})`);
-
-    if (woredaInconsistencies.length > 0) {
-      consistencyLogs.push(`**${woredaLabel}:** ${woredaInconsistencies.join('; ')}`);
-    }
-
-    // Check 4: Same Value Across Multiple Weeks (3+ consecutive weeks)
-    if (priorWeeks.length >= 2) {
-      const repeatedCols = [];
-      indicatorPairs.forEach(({ performedKey }) => {
-        const currVal = parseFloat(row[performedKey]);
-        if (isNaN(currVal) || currVal === 0) return;
-        const prevVals = priorWeeks.map(p => parseFloat(p[performedKey])).filter(v => !isNaN(v));
-        if (prevVals.length >= 2 && prevVals.slice(-2).every(v => v === currVal)) {
-          repeatedCols.push(`${performedKey} (${currVal})`);
-        }
-      });
-      if (repeatedCols.length > 0) {
-        repeatedWeeksLogs.push(`**${woredaLabel}:** ${repeatedCols.join(', ')}`);
-      }
-    }
-
-    // Check 5: Same Value Horizontally Across Different Categories
-    const valueGroups = {};
-    indicatorPairs.forEach(({ catKey, performedKey }) => {
-      const val = parseFloat(row[performedKey]);
-      if (!isNaN(val) && val > 0) {
-        if (!valueGroups[val]) valueGroups[val] = [];
-        valueGroups[val].push({ catKey, performedKey });
-      }
-    });
-    Object.entries(valueGroups).forEach(([val, items]) => {
-      const distinctCategories = new Set(items.map(i => i.catKey));
-      if (items.length >= 3 && distinctCategories.size >= 2) {
-        const names = items.map(i => i.performedKey).join(', ');
-        horizontalDupLogs.push(`**${woredaLabel}:** Count \`${val}\` repeated across [${names}]`);
-      }
-    });
-
-    // Check 6: SBA > Hepatitis BD Discrepancy
-    const sbaVal = getNum(sbaCol);
-    const hepVal = getNum(hepBdCol);
-    if (!isNaN(sbaVal) && !isNaN(hepVal) && sbaVal > hepVal) {
-      const diff = sbaVal - hepVal;
-      sbaHepDiscrepancyLogs.push(`**${woredaLabel}:** SBA (${sbaVal}) vs Hepatitis BD (${hepVal}) — Difference: **+${diff}**`);
-    }
-  });
-
-  const formatAuditList = (items) => (items.length ? items.map(i => `   - ${i}`).join('\n') : '   - None');
+  const sanitizeCell = (str) => String(str || '').replace(/\|/g, '/').replace(/\r?\n/g, ' ').trim();
 
   const qualityAuditMarkdown = [
-    `1. **Missing Values**\n${formatAuditList(missingDataLogs)}`,
-    `2. **Historical Outliers (>= 3 SD from Previous Weeks)**\n${formatAuditList(sdOutlierLogs)}`,
-    `3. **Consistency Between Related Indicators (Penta 1/3, MCV 1/2, Early ANC/ANC 1/4/8)**\n${formatAuditList(consistencyLogs)}`,
-    `4. **Same Value Across Multiple Weeks**\n${formatAuditList(repeatedWeeksLogs)}`,
-    `5. **Same Value Horizontally Across Different Categories**\n${formatAuditList(horizontalDupLogs)}`,
-    `6. **Skilled Birth Attendance vs. Hepatitis BD Discrepancy (SBA > Hepatitis BD)**\n${formatAuditList(sbaHepDiscrepancyLogs)}`
-  ].join('\n\n');
+    '| # | Data Quality Criterion | Affected Woredas & Details | Flagged |',
+    '| :---: | :--- | :--- | :---: |',
+    ...qualityRows.map(r => {
+      const details = r.items.length ? sanitizeCell(r.items.join('; ')) : 'None';
+      return `| ${r.num} | **${sanitizeCell(r.criterion)}** | ${details} | ${r.items.length} |`;
+    })
+  ].join('\n');
 
-  // 4. WOREDA CATEGORIZATION BY DISTANCE FROM REGIONAL TARGETS
+  // 4. WOREDA CATEGORIZATION BY DISTANCE FROM REGIONAL TARGETS (TABLE FORMAT)
   const resolvedTargets = REGIONAL_TARGETS.map(t => {
     const pair = indicatorPairs.find(p => t.patterns.some(pat => p.performedKey.toLowerCase().includes(pat)));
     return pair ? { ...t, performedKey: pair.performedKey, eligibleKey: pair.eligibleKey } : null;
@@ -496,9 +398,9 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
         .map(g => `${g.label} (${g.actualPct.toFixed(1)}% vs ${g.target}%, ${g.distance.toFixed(1)}%)`)
         .join('; ');
 
-      let tier = 'Below Target (Needs Close Follow-Up)';
-      if (avgDistance >= 0) tier = 'Meeting / Exceeding Regional Targets';
-      else if (avgDistance >= -15) tier = 'Near Target (Within 15% of Regional Target)';
+      let tier = 'Below Target';
+      if (avgDistance >= 0) tier = 'Meeting / Exceeding Target';
+      else if (avgDistance >= -15) tier = 'Near Target (Within 15%)';
 
       woredaTargetEvaluations.push({
         woreda: woredaLabel,
@@ -511,21 +413,22 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
 
   woredaTargetEvaluations.sort((a, b) => b.avgDistance - a.avgDistance);
 
-  const tiersOrder = [
-    'Meeting / Exceeding Regional Targets',
-    'Near Target (Within 15% of Regional Target)',
-    'Below Target (Needs Close Follow-Up)'
-  ];
+  const targetCategorizationMarkdown = woredaTargetEvaluations.length
+    ? [
+        '| Rank | Woreda | Performance Tier | Avg. Distance from Target | Key Gaps vs. Regional Targets |',
+        '| :---: | :--- | :--- | :---: | :--- |',
+        ...woredaTargetEvaluations.map((w, idx) => {
+          const sign = w.avgDistance >= 0 ? '+' : '';
+          return `| ${idx + 1} | **${sanitizeCell(w.woreda)}** | ${sanitizeCell(w.tier)} | **${sign}${w.avgDistance}%** | ${sanitizeCell(w.furthestBelow)} |`;
+        })
+      ].join('\n')
+    : '*No woredas with valid denominator data to evaluate against regional targets.*';
 
-  const targetCategorizationMarkdown = tiersOrder.map(tierName => {
-    const members = woredaTargetEvaluations.filter(w => w.tier === tierName);
-    if (!members.length) return `### ${tierName}\n- None`;
-    const rows = members.map(w => {
-      const sign = w.avgDistance >= 0 ? '+' : '';
-      return `- **${w.woreda}** — Avg Distance from Target: **${sign}${w.avgDistance}%** *(Key Gaps: ${w.furthestBelow})*`;
-    }).join('\n');
-    return `### ${tierName}\n${rows}`;
-  }).join('\n\n');
+  const tiersOrder = [
+    'Meeting / Exceeding Target',
+    'Near Target (Within 15%)',
+    'Below Target'
+  ];
 
   return {
     zoneName: selectedZone || 'Grand Total',
@@ -551,24 +454,6 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
       below: woredaTargetEvaluations.filter(w => w.tier === tiersOrder[2]).length
     }
   };
-}
-
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.get('/health', (req, res) => res.status(200).send('OK - Server is awake'));
-
-app.get('/api/filters', async (req, res) => {
-  try {
-    const rawData = await fetchFinalSheetData();
-    checkAndSendMaternalDeathAlerts(rawData).catch(() => {});
-    const zones = [...new Set(rawData.map(r => r.Zone).filter(Boolean))];
-    const weeks = [...new Set(rawData.map(r => r.Week).filter(Boolean))];
-    res.json({ zones, weeks });
-  } catch (err) {
-    console.error('Filter Error:', err);
-    res.status(500).json({ zones: [], weeks: [] });
-  }
-});
-
 /**
  * COMPACT LLM NARRATION + DETERMINISTIC REPORT ASSEMBLY:
  * Sends only a ~600-token statistical digest to Groq so it NEVER exceeds Groq's 8,000 TPM limit,
