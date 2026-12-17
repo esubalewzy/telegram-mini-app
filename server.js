@@ -193,7 +193,7 @@ async function checkAndSendMaternalDeathAlerts(rawData, targetWeek = null) {
  * PURE CODE CALCULATION ENGINE:
  * Computes uniform executive highlights, Regional Grand Total comparisons,
  * 6-point data quality audits (in table format), and woreda categorization
- * based on distance from regional targets (grouped by Zone when Grand Total).
+ * based on distance from regional targets (grouped by Zone & tier when Grand Total).
  */
 function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
   const isGrandTotal = !selectedZone || selectedZone === 'Grand Total';
@@ -358,8 +358,10 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
     historyByWoreda[key].push(r);
   });
 
-  const formatEntry = (zoneName, woredaName, detail) =>
-    isGrandTotal ? { zone: zoneName || 'Unknown Zone', text: `${woredaName}: ${detail}` } : { zone: zoneName || '', text: `${woredaName}: ${detail}` };
+  const formatEntry = (zoneName, woredaName, detail) => ({
+    zone: zoneName || 'Unknown Zone',
+    text: `${woredaName}: ${detail}`
+  });
 
   reportingWoredas.forEach(row => {
     const zoneName = row.Zone || 'Unknown Zone';
@@ -501,7 +503,7 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
     })
   ].join('\n');
 
-  // 4. WOREDA CATEGORIZATION BY DISTANCE FROM REGIONAL TARGETS (GROUPED BY ZONE FOR GRAND TOTAL)
+  // 4. WOREDA PERFORMANCE CATEGORIZATION (GROUPED BY ZONE & TIER WHEN GRAND TOTAL)
   const resolvedTargets = REGIONAL_TARGETS.map(t => {
     const pair = indicatorPairs.find(p => t.patterns.some(pat => p.performedKey.toLowerCase().includes(pat)));
     return pair ? { ...t, performedKey: pair.performedKey, eligibleKey: pair.eligibleKey } : null;
@@ -529,7 +531,7 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
     if (evaluatedCount > 0) {
       const avgDistance = Number((totalDistance / evaluatedCount).toFixed(1));
       let tier = 'Below Target';
-      if (avgDistance >= 0) tier = 'Meeting / Exceeding Target';
+      if (avgDistance >= 0) tier = 'Best Performing (Meeting / Exceeding Target)';
       else if (avgDistance >= -15) tier = 'Near Target (Within 15%)';
 
       woredaTargetEvaluations.push({
@@ -544,6 +546,12 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
 
   woredaTargetEvaluations.sort((a, b) => b.avgDistance - a.avgDistance);
 
+  const tierOrder = [
+    'Best Performing (Meeting / Exceeding Target)',
+    'Near Target (Within 15%)',
+    'Below Target'
+  ];
+
   let targetCategorizationMarkdown = '*No woredas with valid denominator data to evaluate against regional targets.*';
 
   if (woredaTargetEvaluations.length > 0) {
@@ -554,43 +562,35 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
         byZoneMap[w.zone].push(w);
       });
 
-      const zoneSummaries = Object.entries(byZoneMap)
-        .map(([zone, items]) => {
-          const zoneAvg = Number(
-            (items.reduce((acc, item) => acc + item.avgDistance, 0) / items.length).toFixed(1)
-          );
-          let zoneTier = 'Below Target';
-          if (zoneAvg >= 0) zoneTier = 'Meeting / Exceeding Target';
-          else if (zoneAvg >= -15) zoneTier = 'Near Target (Within 15%)';
+      const zonesSorted = Object.keys(byZoneMap).sort((a, b) => {
+        const avgA = byZoneMap[a].reduce((s, x) => s + x.avgDistance, 0) / byZoneMap[a].length;
+        const avgB = byZoneMap[b].reduce((s, x) => s + x.avgDistance, 0) / byZoneMap[b].length;
+        return avgB - avgA;
+      });
 
-          const woredaBreakdown = items
-            .map(w => {
+      const zoneSections = zonesSorted.map(zone => {
+        const zoneWoredas = byZoneMap[zone];
+        const rows = [
+          '| Woreda | Performance Tier | Avg. Distance from Target | Woreda Indicator Values vs. Regional Targets |',
+          '| :--- | :--- | :---: | :--- |'
+        ];
+
+        tierOrder.forEach(t => {
+          zoneWoredas
+            .filter(w => w.tier === t)
+            .forEach(w => {
               const sign = w.avgDistance >= 0 ? '+' : '';
-              return `${w.woreda} (${sign}${w.avgDistance}% — ${w.indicatorsSummary})`;
-            })
-            .join(' | ');
+              rows.push(`| **${sanitizeCell(w.woreda)}** | ${sanitizeCell(w.tier)} | **${sign}${w.avgDistance}%** | ${sanitizeCell(w.indicatorsSummary)} |`);
+            });
+        });
 
-          return {
-            zone,
-            count: items.length,
-            zoneAvg,
-            zoneTier,
-            woredaBreakdown
-          };
-        })
-        .sort((a, b) => b.zoneAvg - a.zoneAvg);
+        return `### ${zone}\n${rows.join('\n')}`;
+      });
 
-      targetCategorizationMarkdown = [
-        '| Rank | Zone | Woredas Evaluated | Zone Avg. Distance | Performance Tier | Woredas & Indicator Values vs. Targets |',
-        '| :---: | :--- | :---: | :---: | :--- | :--- |',
-        ...zoneSummaries.map((z, idx) => {
-          const sign = z.zoneAvg >= 0 ? '+' : '';
-          return `| ${idx + 1} | **${sanitizeCell(z.zone)}** | ${z.count} | **${sign}${z.zoneAvg}%** | ${sanitizeCell(z.zoneTier)} | ${sanitizeCell(z.woredaBreakdown)} |`;
-        })
-      ].join('\n');
+      targetCategorizationMarkdown = zoneSections.join('\n\n');
     } else {
       targetCategorizationMarkdown = [
-        '| Rank | Woreda | Performance Tier | Avg. Distance from Target | Indicator Values vs. Regional Targets |',
+        '| Rank | Woreda | Performance Tier | Avg. Distance from Target | Woreda Indicator Values vs. Regional Targets |',
         '| :---: | :--- | :--- | :---: | :--- |',
         ...woredaTargetEvaluations.map((w, idx) => {
           const sign = w.avgDistance >= 0 ? '+' : '';
@@ -599,12 +599,6 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
       ].join('\n');
     }
   }
-
-  const tiersOrder = [
-    'Meeting / Exceeding Target',
-    'Near Target (Within 15%)',
-    'Below Target'
-  ];
 
   return {
     zoneName: selectedZone || 'Grand Total',
@@ -625,9 +619,9 @@ function buildAnalyticsPayload(rawData, selectedZone, selectedWeek) {
       sbaHep: sbaHepDiscrepancyLogs.length
     },
     tierCounts: {
-      meeting: woredaTargetEvaluations.filter(w => w.tier === tiersOrder[0]).length,
-      near: woredaTargetEvaluations.filter(w => w.tier === tiersOrder[1]).length,
-      below: woredaTargetEvaluations.filter(w => w.tier === tiersOrder[2]).length
+      meeting: woredaTargetEvaluations.filter(w => w.tier === tierOrder[0]).length,
+      near: woredaTargetEvaluations.filter(w => w.tier === tierOrder[1]).length,
+      below: woredaTargetEvaluations.filter(w => w.tier === tierOrder[2]).length
     }
   };
 }
@@ -672,7 +666,7 @@ Scope: ${zoneName} | Week: ${currentWeek} | Reporting Rate: ${reportingRate}
 Category Performance vs Regional Grand Total:
 ${compactCategoryBriefs}
 Quality Audit Counts: Missing=${auditCounts.missing}, Outliers>=3SD=${auditCounts.outliers}, Inconsistencies=${auditCounts.inconsistencies}, RepeatedWeeks=${auditCounts.repeatedWeeks}, HorizontalDups=${auditCounts.horizontalDups}, SBA>HepBD=${auditCounts.sbaHep}
-Target Tier Counts: Meeting=${tierCounts.meeting}, Near=${tierCounts.near}, Below=${tierCounts.below}
+Target Tier Counts: BestPerforming=${tierCounts.meeting}, Near=${tierCounts.near}, Below=${tierCounts.below}
   `.trim();
 
   const systemPrompt = `You are an expert RMNCH Health Data Analyst. Based on the compact metrics provided, return ONLY a valid JSON object with 6 concise, analytical sentences (one executive overview sentence and one key takeaway sentence per category). Do not include markdown fences or extra text.
